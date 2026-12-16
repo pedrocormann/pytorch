@@ -1141,7 +1141,7 @@ class LPPool1d(_LPPoolNd):
     Args:
         norm_type (int or float): the power :math:`p` used to compute pooling.
             Must be non-zero; positive and negative infinity are supported.
-        kernel_size (int): the size of the window.
+        kernel_size (int or tuple of int): the size of the window.
         stride (int or tuple of int, optional): the stride of the window.
             Default: :attr:`kernel_size`.
         ceil_mode (bool, optional): when ``True``, use ``ceil`` instead of

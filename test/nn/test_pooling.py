@@ -446,6 +446,13 @@ class TestPoolingNN(NNTestCase):
         ):
             avgpool(inp)
 
+    def test_LPPool1d_tuple_kernel_size(self):
+        x = torch.randn(2, 3, 8)
+        expected = F.lp_pool1d(x, 2, 2)
+        for kernel_size in [(2,), [2]]:
+            self.assertEqual(F.lp_pool1d(x, 2, kernel_size), expected)
+            self.assertEqual(torch.nn.LPPool1d(2, kernel_size)(x), expected)
+
     @parametrize_test("dtype", [torch.float, torch.double])
     def test_max_pool1d_corner_cases(self, dtype):
         device = "cpu"

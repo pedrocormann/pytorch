@@ -1256,7 +1256,7 @@ def lp_pool2d(
 def lp_pool1d(
     input: Tensor,
     norm_type: int | float,
-    kernel_size: int,
+    kernel_size: BroadcastingList1[int],
     stride: Optional[BroadcastingList1[int]] = None,  # noqa: UP045
     ceil_mode: bool = False,
 ) -> Tensor:
@@ -1274,7 +1274,7 @@ def lp_pool1d(
         input (Tensor): the input tensor.
         norm_type (int or float): the power :math:`p` used to compute pooling.
             Must be non-zero; positive and negative infinity are supported.
-        kernel_size (int): the size of the pooling window.
+        kernel_size (int or tuple of int): the size of the pooling window.
         stride (int or tuple of int, optional): the stride between windows.
             Default: :attr:`kernel_size`.
         ceil_mode (bool, optional): when ``True``, use ``ceil`` instead of
@@ -1290,6 +1290,7 @@ def lp_pool1d(
             stride=stride,
             ceil_mode=ceil_mode,
         )
+    (kw,) = _single(kernel_size)
     if isinstance(norm_type, (int, float)):
         if norm_type == 0:
             raise ValueError(f"norm_type must be a non-zero value, but got {norm_type}")
@@ -1305,9 +1306,7 @@ def lp_pool1d(
             input.pow(norm_type), kernel_size, padding=0, ceil_mode=ceil_mode
         )
 
-    return (
-        (torch.sign(out) * relu(torch.abs(out))).mul(kernel_size).pow(1.0 / norm_type)
-    )
+    return (torch.sign(out) * relu(torch.abs(out))).mul(kw).pow(1.0 / norm_type)
 
 
 def adaptive_max_pool1d_with_indices(
