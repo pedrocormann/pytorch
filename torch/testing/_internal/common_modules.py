@@ -2550,6 +2550,10 @@ def module_inputs_torch_nn_LPPool1d(module_info, device, dtype, requires_grad, t
             forward_input=FunctionInput(make_input((3, 7))),
             reference_fn=no_batch_dim_reference_fn,
             desc='no_batch_dim'),
+        ModuleInput(
+            constructor_input=FunctionInput(2, (2,), [3]),
+            forward_input=FunctionInput(make_input((1, 3, 7))),
+            desc='tuple_kernel_size'),
     ]
 
 
