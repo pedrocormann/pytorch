@@ -1290,7 +1290,6 @@ def lp_pool1d(
             stride=stride,
             ceil_mode=ceil_mode,
         )
-    (kw,) = _single(kernel_size)
     if isinstance(norm_type, (int, float)):
         if norm_type == 0:
             raise ValueError(f"norm_type must be a non-zero value, but got {norm_type}")
@@ -1306,6 +1305,7 @@ def lp_pool1d(
             input.pow(norm_type), kernel_size, padding=0, ceil_mode=ceil_mode
         )
 
+    kw = kernel_size[0] if isinstance(kernel_size, (list, tuple)) else kernel_size
     return (torch.sign(out) * relu(torch.abs(out))).mul(kw).pow(1.0 / norm_type)
 
 
