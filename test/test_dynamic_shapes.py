@@ -1710,6 +1710,43 @@ Ne(Eq(u1, 1), Eq(u0, 1))""",
                 for n in (40, 64, 65, 100):
                     self.assertEqual(gm(torch.randn(n)).shape, (size_fn(n),))
 
+    def test_build_proxy_untracked_symint_to_float(self):
+        """
+        An int size scaled by a float, as in F.interpolate's output size
+        sym_int(s0 * 0.5), is TruncToInt(0.5*ToFloat(s0)). If it is computed
+        with proxy tracing disabled, it is rebuilt from that sympy expression,
+        so ToFloat needs a handler.
+        """
+        from torch.fx.experimental.proxy_tensor import disable_proxy_modes_tracing
+
+        def f(x):
+            with disable_proxy_modes_tracing():
+                size = sym_int(x.shape[0] * 0.5)
+            return x.new_zeros(size)
+
+        gm = make_fx(f, tracing_mode="symbolic")(torch.randn(40))
+        for n in (40, 41, 64, 99):
+            self.assertEqual(gm(torch.randn(n)).shape, (n // 2,))
+
+    def test_quantile_after_interpolate_dynamic(self):
+        """
+        quantile checks numel > 0 on the output of F.interpolate. That numel
+        contains TruncToInt(0.5*ToFloat(s0)), is not tracked and is rebuilt
+        from its sympy expression (https://github.com/pytorch/pytorch/issues/210077).
+        """
+        for quantile in (torch.quantile, torch.nanquantile):
+            with self.subTest(quantile.__name__):
+
+                def f(x):
+                    y = F.interpolate(x, scale_factor=0.5, mode="bilinear")
+                    return quantile(y, 0.75, dim=-1)
+
+                torch._dynamo.reset()
+                compiled = torch.compile(f, backend="aot_eager", dynamic=True)
+                for shape in [(2, 3, 6, 8), (3, 2, 10, 12)]:
+                    x = torch.randn(shape)
+                    self.assertEqual(compiled(x), f(x))
+
     def test_build_proxy_untracked_symint_no_cross_symbol_cycle(self):
         """
         p == s1 is computed from an untracked a == s0 and q == s0 from an

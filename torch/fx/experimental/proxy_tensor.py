@@ -592,6 +592,7 @@ def _sympy_handlers() -> dict[type[sympy.Expr], Callable[..., Any]]:
         FloorToInt,
         IntTrueDiv,
         RoundToInt,
+        ToFloat,
         TruncToInt,
     )
 
@@ -600,6 +601,10 @@ def _sympy_handlers() -> dict[type[sympy.Expr], Callable[..., Any]]:
     handlers[FloorToInt] = math.floor
     handlers[TruncToInt] = math.trunc
     handlers[RoundToInt] = round
+    # interp special-cases ToFloat outside handlers(). It shows up whenever an
+    # int size meets a float, e.g. F.interpolate's sym_int(s0 * 0.5), which is
+    # TruncToInt(0.5*ToFloat(s0)).
+    handlers[ToFloat] = torch.sym_float
 
     # sympy.Add is n-ary (e.g. Add(a, b, c)) but operator.add is binary.
     # torch.sym_sum handles n-ary integer addition and accepts both
