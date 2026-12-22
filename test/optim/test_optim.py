@@ -419,6 +419,34 @@ class TestDifferentiableOptimizer(TestCase):
             ),
         )
 
+    def test_adagrad_differentiable_lr(self):
+        params = torch.rand(10, requires_grad=True, dtype=torch.float64)
+        grad = torch.rand_like(params, requires_grad=True, dtype=torch.float64)
+        lr = torch.tensor(0.001, requires_grad=True, dtype=torch.float64)
+
+        state = {}
+        state["step"] = torch.tensor(10.0, requires_grad=False, dtype=torch.float64)
+        state["sum"] = torch.rand(10, requires_grad=True, dtype=torch.float64)
+        kwargs: dict[str, Any] = {
+            "lr": lr,
+            "lr_decay": 0.1,
+            "weight_decay": 0.1,
+            "differentiable": True,
+        }
+
+        gradcheck(
+            _multistep_backprop_diff_hyperparams_fn,
+            (
+                params,
+                grad,
+                state,
+                Adagrad,
+                kwargs,  # includes lr
+                *state.values(),
+                *kwargs.values(),
+            ),
+        )
+
     @set_default_dtype(torch.float64)
     def test_asgd_differentiable_lr(self):
         params = torch.rand(10, requires_grad=True, dtype=torch.float64)
