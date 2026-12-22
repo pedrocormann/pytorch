@@ -24,6 +24,7 @@ from torch.testing._internal.common_utils import (
     gradcheck,
     HardwareClassification,
     load_tests,
+    set_default_dtype,
     skipIfTorchDynamo,
     TestCase,
 )
@@ -281,20 +282,22 @@ class TestDifferentiableOptimizer(TestCase):
         # and so they shouldn't require gradients.
         state["step"] = torch.tensor(10.0, requires_grad=False, dtype=torch.float64)
         state["eta"] = torch.tensor(0.9, requires_grad=False, dtype=torch.float64)
-        state["mu"] = torch.tensor(1.0, requires_grad=False, dtype=torch.float64)
         state["ax"] = torch.rand(10, requires_grad=True, dtype=torch.float64)
 
-        gradcheck(
-            _diff_fn,
-            (
-                p,
-                grad,
-                state,
-                ASGD,
-                {"lr": 0.9, "differentiable": True},
-                *state.values(),
-            ),
-        )
+        # The averaging of ax starts when mu != 1.
+        for mu in (1.0, 0.5):
+            state["mu"] = torch.tensor(mu, requires_grad=False, dtype=torch.float64)
+            gradcheck(
+                _diff_fn,
+                (
+                    p,
+                    grad,
+                    state,
+                    ASGD,
+                    {"lr": 0.9, "differentiable": True},
+                    *state.values(),
+                ),
+            )
 
     def test_rprop(self):
         state = {}
@@ -413,6 +416,30 @@ class TestDifferentiableOptimizer(TestCase):
                     "differentiable": True,
                 },
                 *state.values(),
+            ),
+        )
+
+    @set_default_dtype(torch.float64)
+    def test_asgd_differentiable_lr(self):
+        params = torch.rand(10, requires_grad=True, dtype=torch.float64)
+        grad = torch.rand_like(params, requires_grad=True, dtype=torch.float64)
+        lr = torch.tensor(0.001, requires_grad=True, dtype=torch.float64)
+        kwargs: dict[str, Any] = {
+            "lr": lr,
+            "lambd": 0.1,
+            "weight_decay": 0.1,
+            "differentiable": True,
+        }
+
+        gradcheck(
+            _multistep_backprop_diff_hyperparams_fn,
+            (
+                params,
+                grad,
+                {},  # lr initializes the state
+                ASGD,
+                kwargs,  # includes lr
+                *kwargs.values(),
             ),
         )
 
