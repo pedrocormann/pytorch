@@ -105,7 +105,13 @@ class Rprop(Optimizer):
                 )
 
                 state["prev"] = torch.zeros_like(p, memory_format=torch.preserve_format)
-                if p.dtype.is_complex:
+                if group["differentiable"] and isinstance(group["lr"], Tensor):
+                    # full_like would not keep the graph of lr.
+                    unit = complex(1, 1) if p.dtype.is_complex else 1
+                    state["step_size"] = torch.full_like(grad, unit) * _to_scalar(
+                        group["lr"]
+                    )
+                elif p.dtype.is_complex:
                     # Complex Number should be as if they are two independent real numbers.
                     # Hence the step_size shouldn't be zero for imaginary part.
                     state["step_size"] = torch.full_like(
@@ -293,7 +299,11 @@ def _single_tensor_rprop(
             grad[sign.eq(etaminus)] = 0
 
         # update parameters
-        param.addcmul_(grad.sign(), step_size, value=-1)
+        if differentiable:
+            # step_size is saved for backward, and the next step updates it in place.
+            param.addcmul_(grad.sign(), step_size.clone(), value=-1)
+        else:
+            param.addcmul_(grad.sign(), step_size, value=-1)
         prev.copy_(grad)
 
 

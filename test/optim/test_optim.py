@@ -416,6 +416,33 @@ class TestDifferentiableOptimizer(TestCase):
             ),
         )
 
+    def test_rprop_differentiable_lr(self):
+        params = torch.rand(10, requires_grad=True, dtype=torch.float64)
+        grad = torch.rand_like(params, requires_grad=True, dtype=torch.float64)
+        lr = torch.tensor(0.001, requires_grad=True, dtype=torch.float64)
+        kwargs: dict[str, Any] = {"lr": lr, "differentiable": True}
+
+        gradcheck(
+            _multistep_backprop_diff_hyperparams_fn,
+            (
+                params,
+                grad,
+                {},  # lr initializes the state
+                Rprop,
+                kwargs,  # includes lr
+                *kwargs.values(),
+            ),
+        )
+
+        def complex_step(lr):
+            p = torch.view_as_complex(params.reshape(5, 2).clone())
+            p.grad = torch.view_as_complex(grad.reshape(5, 2))
+            Rprop([p], lr=lr, differentiable=True).step()
+            return p
+
+        gradcheck(complex_step, (lr,))
+        self.assertEqual(complex_step(lr), complex_step(lr.item()))
+
     def test_adam_differentiable_lr(self):
         params = torch.rand(10, requires_grad=True, dtype=torch.float64)
         grad = torch.rand_like(params, requires_grad=True, dtype=torch.float64)
