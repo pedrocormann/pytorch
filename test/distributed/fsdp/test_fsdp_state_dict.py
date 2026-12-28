@@ -39,6 +39,7 @@ from torch.distributed.fsdp import (
     LocalStateDictConfig,
     MixedPrecision,
     ShardedStateDictConfig,
+    ShardingStrategy,
     StateDictType,
 )
 from torch.distributed.fsdp._common_utils import FSDP_PREFIX
@@ -58,6 +59,7 @@ from torch.testing._internal.common_fsdp import (
     FSDPInitMode,
     FSDPTest,
     FSDPTestContinuous,
+    FSDPTestMultiThread,
     get_full_params,
     SkipModel,
     TransformerWithSharedParams,
@@ -1308,6 +1310,42 @@ class TestFSDPStateDict(FSDPTestContinuous):
         dist.barrier()
 
 
+class TestFSDPStateDictNoShard(FSDPTestMultiThread):
+    @property
+    def world_size(self):
+        return 1
+
+    @parametrize("sharded", [False, True])
+    def test_state_dict_type_restored_after_error(self, sharded):
+        class StateDictInForward(nn.Module):
+            def __init__(self):
+                super().__init__()
+                self.weight = nn.Parameter(torch.zeros(2))
+
+            def forward(self, fsdp_model):
+                return fsdp_model.state_dict()
+
+        if sharded:
+            state_dict_type = StateDictType.SHARDED_STATE_DICT
+            config = ShardedStateDictConfig()
+        else:
+            state_dict_type = StateDictType.FULL_STATE_DICT
+            config = FullStateDictConfig(offload_to_cpu=True)
+        model = FSDP(
+            StateDictInForward(),
+            sharding_strategy=ShardingStrategy.NO_SHARD,
+            device_id=torch.device("cpu"),
+            use_orig_params=False,
+        )
+        FSDP.set_state_dict_type(model, state_dict_type, config)
+        # state_dict() can't unshard the parameters during forward
+        with self.assertRaisesRegex(AssertionError, "to be IDLE"):
+            model(model)
+        settings = FSDP.get_state_dict_type(model)
+        self.assertEqual(settings.state_dict_type, state_dict_type)
+        self.assertIs(settings.state_dict_config, config)
+
+
 class TestFSDPStateDict4GPUs(FSDPTest):
     @property
     def world_size(self):
@@ -1372,6 +1410,7 @@ class TestFSDPStateDict4GPUs(FSDPTest):
 
 
 instantiate_parametrized_tests(TestFSDPStateDict)
+instantiate_parametrized_tests(TestFSDPStateDictNoShard)
 
 if __name__ == "__main__":
     run_tests()
